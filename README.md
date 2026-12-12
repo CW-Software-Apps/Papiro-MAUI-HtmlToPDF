@@ -1,5 +1,7 @@
 # Papiro - Native HTML to PDF for .NET MAUI
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/)
+
 ![Papiro Logo](https://raw.githubusercontent.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF/main/PapiroLogo.png)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
