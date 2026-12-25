@@ -5,6 +5,10 @@ on:
     types: [published]
   workflow_dispatch: # Allows manual trigger from Actions tab
 
+# The package ships both net10.0 and net11.0 assets.
+env:
+  CelmiNet10: "true"
+
 jobs:
   build-and-publish:
     runs-on: windows-latest
@@ -16,9 +20,7 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v3
       with:
-        dotnet-version: 10.0.x
-        # Include prerelease versions if 10.0 is preview
-        include-prerelease: true
+        dotnet-version: 11.0.x
 
     - name: Install MAUI Workloads
       run: dotnet workload restore src/Papiro/Papiro.csproj

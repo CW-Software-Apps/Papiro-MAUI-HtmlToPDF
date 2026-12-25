@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![NuGet](https://img.shields.io/nuget/v/CwSoftware.Papiro.svg)](https://www.nuget.org/packages/CwSoftware.Papiro)
-[![.NET](https://img.shields.io/badge/.NET-10.0-purple)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-11.0-purple)](https://dotnet.microsoft.com/)
 [![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS-lightgrey)](https://github.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF)
 
 A **lightweight, free, and fully native** library for converting HTML to PDF in .NET MAUI applications. No external dependencies, no expensive licenses, no embedded browsers.
@@ -245,15 +245,15 @@ Check out the complete sample app in [`samples/PapiroSample`](samples/PapiroSamp
 1. Open `Papiro.sln` in Visual Studio.
 2. In the **Solution Explorer**, right-click on the `PapiroSample` project.
 3. Select **Set as Startup Project**.
-4. Select **net10.0-android** or your target device from the debug dropdown.
+4. Select **net11.0-android** or your target device from the debug dropdown.
 5. Press F5 to build and run.
 
 Or via command line:
 
 ```bash
 cd samples/PapiroSample
-dotnet build -f net10.0-android
-dotnet build -f net10.0-ios
+dotnet build -f net11.0-android
+dotnet build -f net11.0-ios
 ```
 
 ---
