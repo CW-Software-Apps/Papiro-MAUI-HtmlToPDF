@@ -21,7 +21,7 @@ public partial class MainPage : ContentPage
         TemplatePicker.SelectedIndex = 0;
     }
 
-    private async void OnGenerateClicked(object sender, EventArgs e)
+    private async void OnGenerateClicked(object? sender, EventArgs e)
     {
         try
         {
@@ -61,6 +61,8 @@ public partial class MainPage : ContentPage
                 Description = HtmlTemplateHelper.HtmlEncode(DescriptionEditor.Text),
                 TotalAmount = HtmlTemplateHelper.FormatCurrency(totalAmount),
                 Website = "https://www.cwsoftware.com.br",
+                Rows = string.Concat(Enumerable.Range(1, 120).Select(i =>
+                    $"<tr><td>{i}</td><td>Item {i}</td><td>{HtmlTemplateHelper.FormatCurrency(i * 12.5m)}</td></tr>")),
                 GeneratedAt = HtmlTemplateHelper.FormatDate(DateTime.Now, "dd/MM/yyyy HH:mm:ss")
             });
 
@@ -70,7 +72,7 @@ public partial class MainPage : ContentPage
             await Task.Delay(500);
 
             var fileName = $"report_{ReportNumberEntry.Text?.Replace("/", "-") ?? "doc"}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
-            var result = await _pdfService.ConvertAndSaveAsync(html, fileName);
+            var result = await _pdfService.ConvertAndSaveAsync(html, fileName, selectedTemplate.Options);
 
             if (result.IsSuccess)
             {

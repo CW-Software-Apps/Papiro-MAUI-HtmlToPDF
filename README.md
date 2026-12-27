@@ -37,12 +37,13 @@ HTML is the perfect template language. Everyone knows it. It's easy to design, e
 |---------|-------------|
 | 🆓 **100% Free** | Uses native platform APIs. No iText, no Chromium, no Syncfusion licenses. |
 | ⚡ **Lightweight** | No heavy dependencies. Just clean, native code. |
-| 📄 **A4 Pagination** | Automatically splits long content into multiple pages. |
-| 🎨 **High Quality** | Uses 2x scale factor (~144 DPI) for fast generation and crisp text/images. |
+| 📄 **Real Pagination** | Table rows and images are never cut in half, table headers repeat on every page, and CSS page breaks work. |
+| 🎨 **Vector Output** | Text stays text: sharp at any zoom, selectable and searchable. |
+| 📐 **Page Setup** | A3, A4, A5, Letter, Legal or custom sizes, landscape and margins. |
 | 📱 **Native Rendering** | Uses the same rendering engine as the platform's WebView (Chromium on Android, WebKit on iOS). |
 | 🔄 **Async/Await** | Modern async API with detailed result object. |
 | 🏷️ **Template Support** | Simple `{{tag}}` substitution with included helper class. |
-| ⏱️ **Timeout Protection** | Adaptive timeout (60s base + content scaling, up to 5 mins) preventing hangs. |
+| ⏱️ **Timeout Protection** | Adaptive timeout (60s base + content scaling, up to 5 mins) and `CancellationToken` support. |
 
 ---
 
@@ -51,7 +52,7 @@ HTML is the perfect template language. Everyone knows it. It's easy to design, e
 Add the NuGet package to your .NET MAUI project:
 
 ```xml
-<PackageReference Include="CwSoftware.Papiro" Version="1.0.0" />
+<PackageReference Include="CwSoftware.Papiro" Version="2.0.0" />
 ```
 
 Or add as a project reference:
@@ -142,6 +143,32 @@ public class ReportService
     }
 }
 ```
+
+---
+
+### 3. Page Setup (optional)
+
+```csharp
+var options = new HtmlToPdfOptions
+{
+    PageSize = PdfPageSize.Letter,
+    Landscape = true,
+    Margins = new PdfMargins(horizontal: 40, vertical: 30)
+};
+
+var result = await _pdfService.ConvertAndSaveAsync(html, "report.pdf", options, cancellationToken);
+```
+
+All lengths are in points (1/72 inch), and **one CSS pixel is one point**: an A4 page without margins is 595 pixels wide on every device, whatever its screen density or font size setting.
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `PageSize` | `A4` | `A3`, `A4`, `A5`, `Letter`, `Legal` or `new PdfPageSize(width, height)` |
+| `Landscape` | `false` | Rotates the paper |
+| `Margins` | none | Blank space on every page |
+| `BaseUrl` | none | Base for relative URLs. On Android, `file:///android_asset/` reads the app's assets |
+| `RenderDelay` | zero | Extra wait for HTML that draws with JavaScript (charts, for example) |
+| `Timeout` | 1 to 5 min | Time limit; by default it grows with the HTML |
 
 ---
 
@@ -265,7 +292,9 @@ Papiro/
 ├── src/Papiro/                    # 📦 Library
 │   ├── Papiro.csproj
 │   ├── IHtmlToPdfService.cs       # Service interface
+│   ├── HtmlToPdfOptions.cs        # Page size, margins, timeout
 │   ├── HtmlToPdfService.cs        # Core implementation (+ timeout)
+│   ├── PrintStyles.cs             # Default print CSS
 │   ├── HtmlToPdfService.android.cs
 │   ├── HtmlToPdfService.ios.cs
 │   ├── AppHostBuilderExtensions.cs
@@ -275,9 +304,11 @@ Papiro/
 │   ├── Services/TemplateService.cs
 │   ├── Resources/Raw/Templates/
 │   │   ├── professional_report.html
-│   │   └── minimalist_report.html
+│   │   ├── minimalist_report.html
+│   │   └── long_report.html
 │   └── ...
 │
+├── tests/Papiro.Tests/            # 🧪 Unit tests
 ├── README.md
 └── PapiroLogo.png
 ```
@@ -293,12 +324,16 @@ public interface IHtmlToPdfService
 {
     /// <summary>
     /// Converts HTML to PDF and saves to a temporary file.
-    /// Includes a 30-second timeout to prevent hangs.
     /// </summary>
     /// <param name="htmlContent">Complete HTML content to render.</param>
     /// <param name="fileName">Optional filename (auto-generated if not provided).</param>
     /// <returns>Result with success status, file path, or error message.</returns>
     Task<HtmlToPdfResult> ConvertAndSaveAsync(string htmlContent, string? fileName = null);
+
+    /// <summary>
+    /// Same, with page settings. A cancelled conversion returns a failure; it does not throw.
+    /// </summary>
+    Task<HtmlToPdfResult> ConvertAndSaveAsync(string htmlContent, string? fileName, HtmlToPdfOptions options, CancellationToken cancellationToken = default);
 }
 ```
 
@@ -331,8 +366,8 @@ public class HtmlToPdfResult
 
 | Platform | Minimum Version | Implementation |
 |----------|-----------------|----------------|
-| **Android** | API 21 (Lollipop) | `WebView` + `PdfDocument` with Canvas pagination |
-| **iOS** | iOS 11+ | `UIPrintPageRenderer` + `UIMarkupTextPrintFormatter` |
+| **Android** | API 24 (Android 7.0) | `WebView` print engine (Chromium) |
+| **iOS** | iOS 11+ | `UIPrintPageRenderer` + `WKWebView` |
 
 ---
 
@@ -340,16 +375,14 @@ public class HtmlToPdfResult
 
 ### Android Implementation
 
-- Uses native `Android.Webkit.WebView` to render HTML
-- Creates PDF using `Android.Graphics.Pdf.PdfDocument`
-- Custom `WebViewClient` to detect page load completion and errors
-- Manual Canvas pagination for multi-page documents
-- A4 page size: 595 × 842 points (scaled 3x for quality)
-- 30-second timeout to prevent infinite hangs
+- Loads the HTML in a native `Android.Webkit.WebView` and waits for its fonts
+- The WebView prints itself through its `PrintDocumentAdapter`, with no print dialog
+- Chromium handles page breaks, repeated table headers and backgrounds, and writes vector PDF
+- A small Java class in `android.print` receives the result, because the callback constructors are hidden in the public SDK
 
 ### iOS Implementation
 
-- Uses `UIMarkupTextPrintFormatter` to parse HTML
+- Loads the HTML in a `WKWebView` and uses its `ViewPrintFormatter`
 - Renders to PDF via `UIPrintPageRenderer`
 - Native `NSData` to byte stream conversion
 - Automatic page breaking handled by iOS
@@ -359,7 +392,7 @@ public class HtmlToPdfResult
 ## ⚠️ Limitations
 
 1. **CSS Support** – Limited to what the platform's WebView supports
-2. **JavaScript** – JavaScript is enabled but execution timing may vary
+2. **JavaScript** – JavaScript runs; use `RenderDelay` if the page keeps drawing after it loads
 3. **External Resources** – Images/fonts should be inlined (base64) for reliability
 4. **Windows/macOS** – Currently only Android and iOS are supported
 
@@ -372,7 +405,6 @@ public class HtmlToPdfResult
 <style>
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { margin: 0; padding: 20px; }
-    @page { size: A4; margin: 0; }
 </style>
 
 <!-- Use base64 for images -->
@@ -381,6 +413,15 @@ public class HtmlToPdfResult
 <!-- Force page breaks -->
 <div style="page-break-before: always;"></div>
 ```
+
+---
+
+## 🔄 Upgrading from 1.x
+
+- Your code compiles as is: `ConvertAndSaveAsync(html, fileName)` did not change.
+- On Android, `@media print` rules in your HTML now apply. In 1.x they were ignored there, but not on iOS.
+- Prefer `HtmlToPdfOptions` to `@page` for size and margins; WebViews differ in how they read `@page`.
+- The minimum Android version is 7.0 (API 24), the minimum of .NET 11.
 
 ---
 

@@ -12,10 +12,10 @@
         <!-- NuGet Metadata -->
         <IsPackable>true</IsPackable>
         <PackageId>CwSoftware.Papiro</PackageId>
-        <Version>1.0.4</Version>
+        <Version>2.0.0</Version>
         <Authors>CW Software</Authors>
         <Company>CW Software</Company>
-        <Description>Native HTML to PDF conversion for .NET MAUI using platform APIs (Android PrintManager/WebView, iOS UIPrintPageRenderer). Fast, free, and lightweight.</Description>
+        <Description>Native HTML to PDF conversion for .NET MAUI using platform APIs (Android PrintManager/WebView, iOS UIPrintPageRenderer). Selectable text, automatic page breaks, repeated table headers, page sizes and margins. Free and lightweight.</Description>
         <PackageTags>maui;pdf;html;html2pdf;native;papiro</PackageTags>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <RepositoryUrl>https://github.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF</RepositoryUrl>
@@ -32,6 +32,17 @@
     <ItemGroup>
         <None Include="..\..\icon.png" Pack="true" PackagePath="" />
         <None Include="..\..\README.md" Pack="true" PackagePath="" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Papiro.Tests" />
+    </ItemGroup>
+
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+        <AndroidJavaSource Remove="**/*.java" />
+        <!-- Bind="true" is what puts the compiled class inside the library. -->
+        <AndroidJavaSource Include="Platforms/Android/java/PapiroPrint.java" Bind="true" />
+        <ProguardConfiguration Include="Platforms/Android/proguard.cfg" />
     </ItemGroup>
 
     <ItemGroup>

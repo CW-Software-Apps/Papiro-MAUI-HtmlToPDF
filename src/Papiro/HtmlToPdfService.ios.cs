@@ -21,9 +21,9 @@ public partial class HtmlToPdfService
     // depois que o TaskCompletionSource correspondente é resolvido.
     private static readonly ConcurrentDictionary<Guid, (WKWebView WebView, WebViewNavigationDelegate Delegate)> _activeConversions = new();
 
-    private partial async Task<HtmlToPdfResult> ConvertVal(string html, string filePath, CancellationToken cancellationToken)
+    private partial async Task RenderAsync(string html, string filePath, HtmlToPdfOptions options, CancellationToken cancellationToken)
     {
-        var tcs = new TaskCompletionSource<HtmlToPdfResult>();
+        var tcs = new TaskCompletionSource();
         var conversionId = Guid.NewGuid();
 
         MainThread.BeginInvokeOnMainThread(() =>
@@ -32,11 +32,11 @@ public partial class HtmlToPdfService
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
-                    tcs.TrySetResult(HtmlToPdfResult.Failure("Conversion cancelled."));
+                    tcs.TrySetCanceled(cancellationToken);
                     return;
                 }
 
-                var webView = new WKWebView(new CGRect(0, 0, 595, 842), new WKWebViewConfiguration());
+                var webView = new WKWebView(new CGRect(0, 0, options.Paper.Width, options.Paper.Height), new WKWebViewConfiguration());
 
                 // Anexa a WKWebView (fora da tela) à janela principal: sem estar numa hierarquia de
                 // views real, alguns recursos de layout/CSS (webfonts, media queries, etc.) podem não
@@ -51,8 +51,8 @@ public partial class HtmlToPdfService
                 keyWindow?.AddSubview(webView);
 
                 var delegateHandler = new WebViewNavigationDelegate(
-                    onFinished: () => FinalizarConversao(conversionId, webView, filePath, tcs),
-                    onFailed: message => Finalizar(conversionId, HtmlToPdfResult.Failure(message), webView, tcs));
+                    onFinished: () => _ = FinalizarConversaoAsync(conversionId, webView, filePath, options, tcs, cancellationToken),
+                    onFailed: message => Finalizar(conversionId, new InvalidOperationException(message), webView, tcs));
 
                 // Retém fortemente até a conversão terminar (sucesso, falha ou cancelamento) — ver
                 // comentário no topo da classe sobre a propriedade "weak" NavigationDelegate.
@@ -65,34 +65,38 @@ public partial class HtmlToPdfService
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
                         webView.StopLoading();
-                        Finalizar(conversionId, HtmlToPdfResult.Failure("Conversion cancelled (timeout)."), webView, tcs);
+                        Finalizar(conversionId, new OperationCanceledException(cancellationToken), webView, tcs);
                     });
                 });
 
                 webView.NavigationDelegate = delegateHandler;
-                webView.LoadHtmlString(html, new NSUrl("about:blank"));
+                webView.LoadHtmlString(PrintStyles.AddTo(html), new NSUrl(options.BaseUrl ?? "about:blank"));
             }
             catch (Exception ex)
             {
-                tcs.TrySetResult(HtmlToPdfResult.Failure(ex.Message));
+                tcs.TrySetException(ex);
             }
         });
 
-        return await tcs.Task;
+        await tcs.Task;
     }
 
-    private void FinalizarConversao(Guid conversionId, WKWebView webView, string filePath, TaskCompletionSource<HtmlToPdfResult> tcs)
+    private static async Task FinalizarConversaoAsync(Guid conversionId, WKWebView webView, string filePath, HtmlToPdfOptions options, TaskCompletionSource tcs, CancellationToken cancellationToken)
     {
         try
         {
+            await Task.Delay(options.RenderDelay, cancellationToken);
+
             var renderer = new UIPrintPageRenderer();
             var formatter = webView.ViewPrintFormatter;
 
             renderer.AddPrintFormatter(formatter, 0);
 
-            // A4 paper size (595 x 842 points)
-            var paperRect = new CGRect(0, 0, 595, 842);
-            var printableRect = new CGRect(0, 0, 595, 842); // Adjust margins here if needed
+            var paper = options.Paper;
+            var margins = options.Margins;
+            var paperRect = new CGRect(0, 0, paper.Width, paper.Height);
+            var printableRect = new CGRect(margins.Left, margins.Top,
+                paper.Width - margins.Left - margins.Right, paper.Height - margins.Top - margins.Bottom);
 
             renderer.SetValueForKey(NSValue.FromCGRect(paperRect), new NSString("paperRect"));
             renderer.SetValueForKey(NSValue.FromCGRect(printableRect), new NSString("printableRect"));
@@ -111,25 +115,27 @@ public partial class HtmlToPdfService
 
             UIGraphics.EndPDFContext();
 
-            data.Save(NSUrl.FromFilename(filePath), true);
-            Finalizar(conversionId, HtmlToPdfResult.Success(filePath), webView, tcs);
+            if (!data.Save(NSUrl.FromFilename(filePath), true, out var error))
+                throw new IOException(error?.LocalizedDescription ?? "The PDF could not be saved.");
+
+            Finalizar(conversionId, null, webView, tcs);
         }
         catch (Exception ex)
         {
-            Finalizar(conversionId, HtmlToPdfResult.Failure(ex.Message), webView, tcs);
+            Finalizar(conversionId, ex, webView, tcs);
         }
     }
 
-    private static void Finalizar(Guid conversionId, HtmlToPdfResult result, WKWebView webView, TaskCompletionSource<HtmlToPdfResult> tcs)
+    private static void Finalizar(Guid conversionId, Exception? erro, WKWebView webView, TaskCompletionSource tcs)
     {
         // Libera as referências fortes e remove a WKWebView da hierarquia para não vazar memória
         // (WebKit é pesado; reter WKWebViews mortas entre gerações de relatório causa pressão de
         // memória em relatórios sucessivos). TrySetResult porque cancelamento e término normal
         // podem, em teoria, correr em paralelo — só o primeiro deve valer.
-        if (!tcs.TrySetResult(result))
+        if (!(erro is null ? tcs.TrySetResult() : tcs.TrySetException(erro)))
             return;
 
-        webView.NavigationDelegate = null;
+        webView.NavigationDelegate = null!;
         webView.RemoveFromSuperview();
         _activeConversions.TryRemove(conversionId, out _);
     }

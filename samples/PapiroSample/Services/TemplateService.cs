@@ -1,3 +1,5 @@
+using CwSoftware.Papiro;
+
 namespace PapiroSample.Services;
 
 /// <summary>
@@ -14,6 +16,7 @@ public class TemplateService
     {
         public const string Professional = "professional_report.html";
         public const string Minimalist = "minimalist_report.html";
+        public const string Long = "long_report.html";
     }
 
     /// <summary>
@@ -42,12 +45,13 @@ public class TemplateService
     /// </summary>
     public static IReadOnlyList<TemplateInfo> GetAvailableTemplates() =>
     [
-        new("✨ Professional (Colorful)", Templates.Professional),
-        new("📋 Minimalist (Clean)", Templates.Minimalist)
+        new("✨ Professional (Colorful)", Templates.Professional, new()),
+        new("📋 Minimalist (Clean)", Templates.Minimalist, new()),
+        new("📑 Long table (many pages)", Templates.Long, new() { Margins = new(40, 30) })
     ];
 }
 
 /// <summary>
 /// Information about an available template.
 /// </summary>
-public record TemplateInfo(string DisplayName, string FileName);
+public record TemplateInfo(string DisplayName, string FileName, HtmlToPdfOptions Options);

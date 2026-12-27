@@ -1,255 +1,134 @@
 #if ANDROID
-using Android.Content;
-using Android.Graphics.Pdf;
 using Android.OS;
+using Android.Print;
 using Android.Webkit;
-using Android.Views;
-using System.IO;
-using File = System.IO.File;
-using Microsoft.Maui.Platform;
 using AndroidWebView = Android.Webkit.WebView;
-using AndroidView = Android.Views.View;
-using AndroidGraphics = Android.Graphics;
 
 namespace CwSoftware.Papiro;
 
+/// <summary>
+/// Android: the WebView prints itself (Chromium's own print layout), so page breaks follow the CSS and the text stays text.
+/// </summary>
 public partial class HtmlToPdfService
 {
-    // A4 dimensions at 72 DPI (standard PDF points)
-    private const int A4_WIDTH_POINTS = 595;
-    private const int A4_HEIGHT_POINTS = 842;
+    // Chromium prints 96 CSS pixels per inch and a point is 1/72 inch. The zoom makes one CSS pixel equal one point,
+    // the same as on iOS, so an A4 page is 595 CSS pixels wide on both platforms.
+    private const string OnePixelPerPoint = "@media print{html{zoom:1.33333}}";
+    private const double Zoom = 1.33333;
 
-    // Scale factor: 2x gives ~144 DPI — good quality, significantly faster for large reports
-    private const int SCALE_FACTOR = 2;
+    // One dot per point. The WebView reads the margins in dots as if they were points, so any other value multiplies them.
+    // It does not reduce the quality: the output is vector.
+    private const int Dpi = 72;
 
-    private const int PAGE_WIDTH = A4_WIDTH_POINTS * SCALE_FACTOR;  // 1190
-    private const int PAGE_HEIGHT = A4_HEIGHT_POINTS * SCALE_FACTOR; // 1684
-
-    private partial async Task<HtmlToPdfResult> ConvertVal(string html, string filePath, CancellationToken cancellationToken)
-    {
-        var tcs = new TaskCompletionSource<HtmlToPdfResult>();
-
-        MainThread.BeginInvokeOnMainThread(() =>
+    private partial Task RenderAsync(string html, string filePath, HtmlToPdfOptions options, CancellationToken cancellationToken)
+        => MainThread.InvokeOnMainThreadAsync(async () =>
         {
-            AndroidWebView? webView = null;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var webView = new AndroidWebView(Platform.CurrentActivity ?? Platform.AppContext);
             try
             {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    tcs.TrySetResult(HtmlToPdfResult.Failure("Conversion cancelled."));
-                    return;
-                }
-
-                var context = Platform.CurrentActivity ?? Platform.AppContext;
-                webView = new AndroidWebView(context);
-
                 webView.Settings.JavaScriptEnabled = true;
                 webView.Settings.DomStorageEnabled = true;
-                webView.Settings.LoadWithOverviewMode = true;
-                webView.Settings.UseWideViewPort = true;
+                // The system font size must not change the layout of the document.
+                webView.Settings.TextZoom = 100;
 
-                // Se o timeout do HtmlToPdfService disparar antes do OnPageFinished, destrói a
-                // WebView imediatamente em vez de deixá-la "zumbi" rodando (Chromium) em segundo
-                // plano até terminar sozinha.
-                cancellationToken.Register(() =>
-                {
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        try
-                        {
-                            webView.StopLoading();
-                            webView.Destroy();
-                        }
-                        catch (Exception destroyEx)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"Error destroying WebView on cancel: {destroyEx.Message}");
-                        }
-                        tcs.TrySetResult(HtmlToPdfResult.Failure("Conversion cancelled (timeout)."));
-                    });
-                });
-
-                // O WebView resolve "1 px CSS" como "1 px nativo / density" (window.devicePixelRatio
-                // = Resources.DisplayMetrics.Density), independente do tamanho que a gente manda pro
-                // Layout(). Se medirmos o WebView direto em PAGE_WIDTH (px nativos fixos, já com
-                // SCALE_FACTOR embutido), o conteúdo CSS de largura fixa (595px, ver template HTML)
-                // só cabe certinho em telas com density == SCALE_FACTOR (2.0) — em qualquer outra
-                // (a maioria dos aparelhos atuais, density 2.5~3.5) o viewport CSS fica mais estreito
-                // que 595px e a tabela é cortada à direita no PDF gerado.
-                // Por isso o layout precisa ser medido em (A4_WIDTH_POINTS * density) px nativos —
-                // isso garante viewport CSS == 595px sempre — e a resolução extra do PAGE_WIDTH/HEIGHT
-                // é aplicada depois, escalando o Canvas na hora de desenhar (ver abaixo).
-                float density = context?.Resources?.DisplayMetrics?.Density ?? SCALE_FACTOR;
-                int layoutWidth = (int)(A4_WIDTH_POINTS * density);
-                int layoutHeight = (int)(A4_HEIGHT_POINTS * density);
-
-                // Set initial layout to A4 width (we'll measure height after content loads)
-                webView.Layout(0, 0, layoutWidth, layoutHeight);
-                webView.Measure(
-                    AndroidView.MeasureSpec.MakeMeasureSpec(layoutWidth, MeasureSpecMode.Exactly),
-                    AndroidView.MeasureSpec.MakeMeasureSpec(layoutHeight, MeasureSpecMode.AtMost));
-
-                webView.SetWebViewClient(new PdfWebViewClient(async (view) =>
-                {
-                    await MainThread.InvokeOnMainThreadAsync(async () =>
-                    {
-                        try
-                        {
-                            if (cancellationToken.IsCancellationRequested)
-                                return;
-
-                            // Wait for JS/CSS rendering to complete
-                            await Task.Delay(500);
-
-                            // contentWidthNative é a mesma largura (em px nativos) usada no Layout()
-                            // inicial — mantém o viewport CSS em exatamente 595px. A resolução extra
-                            // desejada (PAGE_WIDTH, com SCALE_FACTOR embutido) é obtida escalando o
-                            // Canvas no momento do desenho, não inflando a largura do WebView.
-                            int contentWidthNative = layoutWidth;
-                            int contentHeightNative = (int)(view.ContentHeight * density);
-
-                            if (contentHeightNative <= 0)
-                                contentHeightNative = layoutHeight;
-
-                            // Relayout WebView to full content height for accurate drawing
-                            view.Measure(
-                                AndroidView.MeasureSpec.MakeMeasureSpec(contentWidthNative, MeasureSpecMode.Exactly),
-                                AndroidView.MeasureSpec.MakeMeasureSpec(contentHeightNative, MeasureSpecMode.Exactly));
-                            view.Layout(0, 0, contentWidthNative, contentHeightNative);
-
-                            await Task.Delay(150); // Allow relayout to settle
-
-                            if (cancellationToken.IsCancellationRequested)
-                                return;
-
-                            // Fator para converter da resolução "nativa" (CSS 1:1 com density) para a
-                            // resolução de saída do PDF (PAGE_WIDTH x PAGE_HEIGHT, com SCALE_FACTOR).
-                            float outputScale = PAGE_WIDTH / (float)contentWidthNative;
-                            int contentWidth = PAGE_WIDTH;
-                            int contentHeight = (int)(contentHeightNative * outputScale);
-                            if (contentHeight <= 0)
-                                contentHeight = PAGE_HEIGHT;
-
-                            double exactPages = (double)contentHeight / PAGE_HEIGHT;
-                            double remainder = exactPages - Math.Floor(exactPages);
-                            int pageCount = remainder < 0.02
-                                ? (int)Math.Floor(exactPages)
-                                : (int)Math.Ceiling(exactPages);
-                            if (pageCount < 1) pageCount = 1;
-
-                            // Render WebView to a single full-height bitmap, then slice into pages.
-                            // This avoids calling view.Draw() once per page (O(n²) for large reports).
-                            var fullBitmap = Android.Graphics.Bitmap.CreateBitmap(contentWidth, contentHeight, Android.Graphics.Bitmap.Config.Rgb565!);
-                            var fullCanvas = new Android.Graphics.Canvas(fullBitmap!);
-                            fullCanvas.Scale(outputScale, outputScale);
-                            view.Draw(fullCanvas);
-
-                            var pdfDocument = new PdfDocument();
-
-                            for (int pageIndex = 0; pageIndex < pageCount; pageIndex++)
-                            {
-                                var pageInfo = new PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex + 1).Create();
-                                var page = pdfDocument.StartPage(pageInfo);
-                                if (page == null) continue;
-
-                                int yOffset = pageIndex * PAGE_HEIGHT;
-                                int sliceHeight = Math.Min(PAGE_HEIGHT, contentHeight - yOffset);
-
-                                var canvas = page.Canvas;
-                                if (canvas != null && sliceHeight > 0)
-                                {
-                                    // Draw only the slice of the full bitmap for this page
-                                    var srcRect = new Android.Graphics.Rect(0, yOffset, contentWidth, yOffset + sliceHeight);
-                                    var dstRect = new Android.Graphics.RectF(0, 0, PAGE_WIDTH, sliceHeight);
-                                    canvas.DrawBitmap(fullBitmap!, srcRect, dstRect, null);
-                                }
-                                pdfDocument.FinishPage(page);
-                            }
-
-                            fullBitmap?.Recycle();
-
-                            using (var stream = new FileStream(filePath, FileMode.Create))
-                            {
-                                pdfDocument.WriteTo(stream);
-                            }
-
-                            pdfDocument.Close();
-
-                            // ✅ CRITICAL FIX: Destroy WebView to free native resources (Chromium)
-                            // This prevents OOM and signal crashes on repeat usage
-                            try
-                            {
-                                view.Destroy();
-                            }
-                            catch (Exception destroyEx)
-                            {
-                                System.Diagnostics.Debug.WriteLine($"Error destroying WebView: {destroyEx.Message}");
-                            }
-
-                            tcs.TrySetResult(HtmlToPdfResult.Success(filePath));
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"PDF Generation Error: {ex.Message}");
-                            try { view.Destroy(); } catch { /* best effort */ }
-                            tcs.TrySetResult(HtmlToPdfResult.Failure(ex.Message));
-                        }
-                    });
-                },
-                (errorMsg) =>
-                {
-                    try { webView?.Destroy(); } catch { /* best effort */ }
-                    tcs.TrySetResult(HtmlToPdfResult.Failure(errorMsg));
-                }));
-
-                webView.LoadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+                await LoadAsync(webView, PrintStyles.AddTo(html, OnePixelPerPoint), options.BaseUrl, cancellationToken);
+                await WaitForFontsAsync(webView, cancellationToken);
+                await Task.Delay(options.RenderDelay, cancellationToken);
+                await PrintAsync(webView, filePath, options, cancellationToken);
             }
-            catch (Exception ex)
+            finally
             {
-                try { webView?.Destroy(); } catch { /* best effort */ }
-                tcs.TrySetResult(HtmlToPdfResult.Failure(ex.Message));
+                // Frees the native (Chromium) memory now instead of waiting for the GC.
+                webView.StopLoading();
+                webView.Destroy();
             }
         });
 
-        return await tcs.Task;
+    private static async Task LoadAsync(AndroidWebView webView, string html, string? baseUrl, CancellationToken cancellationToken)
+    {
+        var loaded = new TaskCompletionSource();
+        webView.SetWebViewClient(new LoadClient(loaded));
+        webView.LoadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null);
+        await loaded.Task.WaitAsync(cancellationToken);
     }
 
-    private class PdfWebViewClient : Android.Webkit.WebViewClient
+    private static async Task WaitForFontsAsync(AndroidWebView webView, CancellationToken cancellationToken)
     {
-        private readonly Action<AndroidWebView> _onPageFinished;
-        private readonly Action<string> _onError;
-
-        public PdfWebViewClient(Action<AndroidWebView> onPageFinished, Action<string> onError)
+        while (true)
         {
-            _onPageFinished = onPageFinished;
-            _onError = onError;
-        }
+            var ready = new TaskCompletionSource<string?>();
+            webView.EvaluateJavascript("document.fonts.status", new ValueCallback(ready));
+            if (await ready.Task.WaitAsync(cancellationToken) != "\"loading\"")
+                return;
 
-        public override void OnPageFinished(AndroidWebView? view, string? url)
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    private static async Task PrintAsync(AndroidWebView webView, string filePath, HtmlToPdfOptions options, CancellationToken cancellationToken)
+    {
+        var paper = options.Paper;
+        var margins = options.Margins;
+        // The zoom of the page also applies to its margins.
+        PrintAttributes.Margins minMargins = new(
+            Mils(margins.Left / Zoom), Mils(margins.Top / Zoom), Mils(margins.Right / Zoom), Mils(margins.Bottom / Zoom));
+
+        using var attributes = new PrintAttributes.Builder()
+            .SetMediaSize(new PrintAttributes.MediaSize("papiro", "Papiro", Mils(paper.Width), Mils(paper.Height)))!
+            .SetMinMargins(minMargins)!
+            .SetResolution(new PrintAttributes.Resolution("papiro", "Papiro", Dpi, Dpi))!
+            .SetColorMode(PrintColorMode.Color)!
+            .Build()!;
+
+        using var adapter = webView.CreatePrintDocumentAdapter(Path.GetFileNameWithoutExtension(filePath));
+        using var file = new Java.IO.File(filePath);
+        var output = ParcelFileDescriptor.Open(file, ParcelFileMode.ReadWrite | ParcelFileMode.Create | ParcelFileMode.Truncate)!;
+        // Not disposed here: after a cancellation, Chromium still uses them for a moment.
+        var cancel = new CancellationSignal();
+
+        var written = new TaskCompletionSource<string?>();
+        var callback = new ValueCallback(written);
+
+        PapiroPrint.Write(adapter, attributes, output, cancel, callback);
+
+        using var registration = cancellationToken.Register(cancel.Cancel);
+        try
         {
-            base.OnPageFinished(view, url);
-            if (view != null)
-            {
-                _onPageFinished(view);
-            }
+            if (await written.Task.WaitAsync(cancellationToken) is { } error)
+                throw new InvalidOperationException(error);
         }
-
-#pragma warning disable CS0809, CA1422
-        public override void OnReceivedError(AndroidWebView? view, [Android.Runtime.GeneratedEnum] ClientError errorCode, string? description, string? failingUrl)
+        finally
         {
-            base.OnReceivedError(view, errorCode, description, failingUrl);
-            _onError?.Invoke($"WebView Error: {description} (Code: {errorCode})");
+            // Closing the file while Chromium is still writing could send the bytes to another file.
+            _ = written.Task.ContinueWith(_ => output.Close(), TaskScheduler.Default);
         }
-#pragma warning restore CS0809, CA1422
+    }
 
-        [System.Runtime.Versioning.SupportedOSPlatform("android23.0")]
+    private static int Mils(double points) => (int)Math.Ceiling(points * 1000 / 72);
+
+    private sealed class ValueCallback(TaskCompletionSource<string?> result) : Java.Lang.Object, IValueCallback
+    {
+        public void OnReceiveValue(Java.Lang.Object? value) => result.TrySetResult(value?.ToString());
+    }
+
+    private sealed class LoadClient(TaskCompletionSource loaded) : WebViewClient
+    {
+        public override void OnPageFinished(AndroidWebView? view, string? url) => loaded.TrySetResult();
+
+        // Only the page itself: a missing image must not lose the document.
         public override void OnReceivedError(AndroidWebView? view, IWebResourceRequest? request, WebResourceError? error)
         {
-            base.OnReceivedError(view, request, error);
-            // Only fail if it's the main page usage
             if (request?.IsForMainFrame == true)
-            {
-                _onError?.Invoke($"WebView Error: {error?.Description} (Code: {error?.ErrorCode})");
-            }
+                loaded.TrySetException(new InvalidOperationException($"WebView Error: {error?.Description} (Code: {error?.ErrorCode})"));
+        }
+
+        // The renderer can be killed for lack of memory. Without this override, Android would close the whole app.
+        public override bool OnRenderProcessGone(AndroidWebView? view, RenderProcessGoneDetail? detail)
+        {
+            loaded.TrySetException(new InvalidOperationException("The WebView process was closed by the system."));
+            return true;
         }
     }
 }

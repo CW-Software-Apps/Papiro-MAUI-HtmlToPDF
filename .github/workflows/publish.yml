@@ -32,6 +32,9 @@ jobs:
     - name: Build Release
       run: dotnet build src/Papiro/Papiro.csproj -c Release --no-restore
 
+    - name: Test
+      run: dotnet test tests/Papiro.Tests -c Release
+
     - name: Pack
       run: dotnet pack src/Papiro/Papiro.csproj -c Release --no-build --output ./nupkgs
 
