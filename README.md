@@ -96,8 +96,7 @@ public class ReportService(IHtmlToPdfService pdfService)
 }
 ```
 
-> [!IMPORTANT]
-> The PDF is saved in the app's cache folder. Papiro deletes files older than 24 hours from there on the next conversion, so copy the PDF somewhere else if you need to keep it.
+> **Important:** the PDF is saved in the app's cache folder. Papiro deletes files older than 24 hours from there on the next conversion, so copy the PDF somewhere else if you need to keep it.
 
 ## Page setup
 
@@ -181,8 +180,7 @@ var html = HtmlTemplateHelper.ReplaceTags(template, new Dictionary<string, strin
 var result = await pdfService.ConvertAndSaveAsync(html, "invoice.pdf");
 ```
 
-> [!WARNING]
-> `ReplaceTags` inserts the values as they are. Use `HtmlEncode` on anything typed by a user, or a `<` in a name can break the document or run a script.
+> **Warning:** `ReplaceTags` inserts the values as they are. Use `HtmlEncode` on anything typed by a user, or a `<` in a name can break the document or run a script.
 
 `ReplaceTags` also takes an object, such as `new { CompanyName = "ACME" }`. That version uses reflection, so prefer the dictionary in apps published with full trimming or NativeAOT. A tag without a value stays in the text, which makes it easy to spot.
 
