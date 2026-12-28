@@ -1,9 +1,8 @@
-name: Publish to NuGet
+name: Dry run
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch: # Allows manual trigger from Actions tab
+  push:
+    branches: [publish-dry-run]
 
 # The package ships both net10.0 and net11.0 assets.
 env:
@@ -42,8 +41,32 @@ jobs:
     - name: Pack
       run: dotnet pack src/Papiro/Papiro.csproj -c Release --no-build --output ./nupkgs
 
-    - name: Push to NuGet
+    - uses: actions/upload-artifact@v4
+      with: { name: nupkg, path: nupkgs }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-dotnet@v4
+      with: { dotnet-version: 11.0.x }
+    - run: dotnet workload install maui-windows
+    - name: Only Windows
+      shell: bash
       run: |
-        Get-ChildItem -Path "nupkgs\*.nupkg" | ForEach-Object {
-            dotnet nuget push $_.FullName --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
-        }
+        sed -i 's#<TargetFrameworks>net11.0;.*#<TargetFrameworks>net11.0-windows10.0.19041.0</TargetFrameworks>#' src/Papiro/Papiro.csproj
+        sed -i 's#<TargetFrameworks>net11.0-android;.*#<TargetFrameworks>net11.0-windows10.0.19041.0</TargetFrameworks>#' samples/PapiroSample/PapiroSample.csproj
+    - run: dotnet publish samples/PapiroSample/PapiroSample.csproj -c Release -r win-x64 -p:WindowsAppSDKSelfContained=true -p:SelfContained=true -o out
+      env: { PapiroWindows: "false", CelmiNet10: "false" }
+    - name: Self test
+      shell: pwsh
+      run: |
+        $env:PAPIRO_SELFTEST = "$pwd\pdfs"; mkdir pdfs | Out-Null
+        $p = Start-Process out\PapiroSample.exe -PassThru
+        if (-not $p.WaitForExit(240000)) { "TIMEOUT"; $p.Kill() }
+        "exit $($p.ExitCode)"
+        Get-Content pdfs\log.txt
+        Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List Message
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: { name: pdfs, path: pdfs }
