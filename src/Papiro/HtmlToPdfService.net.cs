@@ -1,4 +1,4 @@
-#if !ANDROID && !IOS
+#if !ANDROID && !IOS && !WINDOWS
 namespace CwSoftware.Papiro;
 
 public partial class HtmlToPdfService

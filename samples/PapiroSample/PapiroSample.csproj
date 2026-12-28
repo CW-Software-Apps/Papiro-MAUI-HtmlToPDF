@@ -2,6 +2,9 @@
 
     <PropertyGroup>
         <TargetFrameworks>net11.0-android;net11.0-ios</TargetFrameworks>
+        <!-- To run it on Windows: dotnet run -f net11.0-windows10.0.19041.0 -p:PapiroWindows=true -->
+        <TargetFrameworks Condition="'$(PapiroWindows)' == 'true'">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+        <WindowsPackageType>None</WindowsPackageType>
         <OutputType>Exe</OutputType>
         <RootNamespace>PapiroSample</RootNamespace>
         <UseMaui>true</UseMaui>
@@ -22,6 +25,8 @@
 
         <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
         <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+        <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
         <SkipValidateMauiImplicitPackageReferences>true</SkipValidateMauiImplicitPackageReferences>
     </PropertyGroup>
 

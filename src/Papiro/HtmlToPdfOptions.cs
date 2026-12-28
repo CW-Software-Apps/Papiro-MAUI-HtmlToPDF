@@ -15,7 +15,7 @@ public sealed record HtmlToPdfOptions
     /// <summary>Blank space on every page. The default is none, leaving it to the padding in the HTML.</summary>
     public PdfMargins Margins { get; init; }
 
-    /// <summary>Base for relative URLs, e.g. <c>file:///android_asset/wwwroot/</c>.</summary>
+    /// <summary>Base for relative URLs, e.g. <c>file:///android_asset/wwwroot/</c>. It must end with a slash.</summary>
     public string? BaseUrl { get; init; }
 
     /// <summary>Extra wait after the page and its fonts load, for HTML that draws with JavaScript.</summary>
