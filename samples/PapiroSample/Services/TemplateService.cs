@@ -45,7 +45,7 @@ public class TemplateService
     /// </summary>
     public static IReadOnlyList<TemplateInfo> GetAvailableTemplates() =>
     [
-        new("✨ Professional (Colorful)", Templates.Professional, new()),
+        new("✨ Professional (Colorful)", Templates.Professional, new() { Margins = new(40, 20) }),
         new("📋 Minimalist (Clean)", Templates.Minimalist, new()),
         new("📑 Long table (many pages)", Templates.Long, new() { Margins = new(40, 30) })
     ];

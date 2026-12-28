@@ -1,152 +1,105 @@
-# Papiro - Native HTML to PDF for .NET MAUI
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/wagenheimer)
+# Papiro: native HTML to PDF for .NET MAUI
 
 ![Papiro Logo](https://raw.githubusercontent.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF/main/PapiroLogo.png)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![NuGet](https://img.shields.io/nuget/v/CwSoftware.Papiro.svg)](https://www.nuget.org/packages/CwSoftware.Papiro)
-[![.NET](https://img.shields.io/badge/.NET-11.0-purple)](https://dotnet.microsoft.com/)
-[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS-lightgrey)](https://github.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF)
+[![Downloads](https://img.shields.io/nuget/dt/CwSoftware.Papiro.svg)](https://www.nuget.org/packages/CwSoftware.Papiro)
+[![.NET](https://img.shields.io/badge/.NET-10%20%7C%2011-purple)](https://dotnet.microsoft.com/)
+[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS-lightgrey)](#platform-support)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF/blob/main/README.md#license)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/wagenheimer)
 
-A **lightweight, free, and fully native** library for converting HTML to PDF in .NET MAUI applications. No external dependencies, no expensive licenses, no embedded browsers.
+Write your report in HTML and CSS, fill in the data, and get a real PDF on the device. Papiro uses the web engine that Android and iOS already have, so it adds no browser, no server and no paid license to your app.
 
----
-
-## 🤔 Why Papiro?
-
-Creating reports in mobile apps shouldn't be complicated. Sometimes you just need a **simple, beautiful PDF** — an invoice, a service order, a summary report.
-
-**The Problem:**
-
-- Complex PDF libraries require expensive licenses (iText, Syncfusion)
-- Low-level PDF APIs are tedious and hard to style
-- Embedded browser solutions add heavy dependencies
-- Most MAUI solutions are overkill for simple reports
-
-**The Solution:**
-HTML is the perfect template language. Everyone knows it. It's easy to design, easy to preview in any browser, and supports rich styling with CSS.
-
-**Papiro** bridges this gap: write your report in HTML, use simple `{{tag}}` placeholders for dynamic data, and generate a native PDF in seconds. No licenses, no bloat, no complexity.
-
----
-
-## ✨ Features
-
-| Feature | Description |
-|---------|-------------|
-| 🆓 **100% Free** | Uses native platform APIs. No iText, no Chromium, no Syncfusion licenses. |
-| ⚡ **Lightweight** | No heavy dependencies. Just clean, native code. |
-| 📄 **Real Pagination** | Table rows and images are never cut in half, table headers repeat on every page, and CSS page breaks work. |
-| 🎨 **Vector Output** | Text stays text: sharp at any zoom, selectable and searchable. |
-| 📐 **Page Setup** | A3, A4, A5, Letter, Legal or custom sizes, landscape and margins. |
-| 📱 **Native Rendering** | Uses the same rendering engine as the platform's WebView (Chromium on Android, WebKit on iOS). |
-| 🔄 **Async/Await** | Modern async API with detailed result object. |
-| 🏷️ **Template Support** | Simple `{{tag}}` substitution with included helper class. |
-| ⏱️ **Timeout Protection** | Adaptive timeout (60s base + content scaling, up to 5 mins) and `CancellationToken` support. |
-
----
-
-## 📦 Installation
-
-Add the NuGet package to your .NET MAUI project:
-
-```xml
-<PackageReference Include="CwSoftware.Papiro" Version="2.0.0" />
+```csharp
+var result = await pdfService.ConvertAndSaveAsync("<h1>Hello, PDF!</h1>", "hello.pdf");
 ```
 
-Or add as a project reference:
+![Pages made with the sample templates: a colorful report and a long table with its header repeated on the second page](https://raw.githubusercontent.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF/main/docs/preview.png)
 
-```xml
-<ProjectReference Include="..\Papiro\src\Papiro\Papiro.csproj" />
+**Contents:** [Features](#features) · [Installation](#installation) · [Quick start](#quick-start) · [Page setup](#page-setup) · [Page breaks](#page-breaks) · [Templates](#templates) · [Images and fonts](#images-and-fonts) · [API](#api) · [Platform support](#platform-support) · [Troubleshooting](#troubleshooting) · [Upgrading from 1.x](#upgrading-from-1x)
+
+## Features
+
+- **Free and small.** MIT license and no third-party dependencies.
+- **Whole rows.** Table rows and images are kept in one piece, table headers repeat on each page, and CSS page breaks work.
+- **Text stays text.** It is sharp at any zoom, selectable and searchable.
+- **Page setup.** A3, A4, A5, Letter, Legal or your own size, landscape and margins.
+- **Same layout on every screen.** One CSS pixel is one point, whatever the screen density or the font size set on the device.
+- **Templates.** `{{Tag}}` replacement and helpers for images, currency and dates.
+- **Safe to wait for.** Time limit and `CancellationToken`, and errors come back in the result instead of being thrown.
+
+> **New in 2.0:** a new Android engine, page setup, cancellation and .NET 11. See [Upgrading from 1.x](#upgrading-from-1x).
+
+## Installation
+
+```bash
+dotnet add package CwSoftware.Papiro
 ```
 
----
-
-## 🚀 Quick Start
-
-### 1. Register the Service
-
-In your `MauiProgram.cs`:
+Then register the service in `MauiProgram.cs`:
 
 ```csharp
 using CwSoftware.Papiro;
 
-public static MauiApp CreateMauiApp()
-{
-    var builder = MauiApp.CreateBuilder();
-    
-    builder
-        .UseMauiApp<App>()
-        .UsePapiro();  // ✅ Add this line
-    
-    return builder.Build();
-}
+builder
+    .UseMauiApp<App>()
+    .UsePapiro();
 ```
 
-### 2. Generate a PDF
+## Quick start
 
-Inject `IHtmlToPdfService` and convert HTML:
+Ask for `IHtmlToPdfService` in the constructor of a page, view model or service registered in the container:
 
 ```csharp
 using CwSoftware.Papiro;
 
-public class ReportService
+public class ReportService(IHtmlToPdfService pdfService)
 {
-    private readonly IHtmlToPdfService _pdfService;
-
-    public ReportService(IHtmlToPdfService pdfService)
+    public async Task CreateAsync()
     {
-        _pdfService = pdfService;
-    }
-
-    public async Task<string?> GenerateReportAsync()
-    {
-        string html = @"
+        const string html = """
+            <!DOCTYPE html>
             <html>
             <head>
                 <style>
-                    body { font-family: Arial, sans-serif; padding: 40px; }
-                    h1 { color: #3498db; border-bottom: 2px solid #3498db; }
-                    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-                    th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
-                    th { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
-                    .total { font-size: 24px; font-weight: bold; color: #27ae60; }
+                    body { font-family: sans-serif; margin: 0; }
+                    table { width: 100%; border-collapse: collapse; }
+                    th { background: #6b4f2a; color: white; text-align: left; }
+                    th, td { padding: 8px; border-bottom: 1px solid #ddd; }
                 </style>
             </head>
             <body>
-                <h1>📊 Sales Report</h1>
+                <h1>Sales report</h1>
                 <table>
-                    <tr><th>Product</th><th>Qty</th><th>Total</th></tr>
-                    <tr><td>Widget Pro</td><td>100</td><td>$1,500.00</td></tr>
-                    <tr><td>Widget Basic</td><td>250</td><td>$2,500.00</td></tr>
+                    <thead><tr><th>Product</th><th>Total</th></tr></thead>
+                    <tbody>
+                        <tr><td>Widget Pro</td><td>$1,500.00</td></tr>
+                        <tr><td>Widget Basic</td><td>$2,500.00</td></tr>
+                    </tbody>
                 </table>
-                <p class='total'>Grand Total: $4,000.00</p>
             </body>
-            </html>";
+            </html>
+            """;
 
-        var result = await _pdfService.ConvertAndSaveAsync(html, "sales-report.pdf");
+        var options = new HtmlToPdfOptions { Margins = new PdfMargins(40) };
+        var result = await pdfService.ConvertAndSaveAsync(html, "sales.pdf", options);
 
-        if (result.IsSuccess)
+        if (!result.IsSuccess)
         {
-            // Open or share the PDF
-            await Launcher.Default.OpenAsync(new OpenFileRequest
-            {
-                Title = "Sales Report",
-                File = new ReadOnlyFile(result.FilePath!)
-            });
-            return result.FilePath;
+            // result.ErrorMessage says what went wrong.
+            return;
         }
-        
-        Console.WriteLine($"Error: {result.ErrorMessage}");
-        return null;
+
+        await Launcher.Default.OpenAsync(new OpenFileRequest("Sales report", new ReadOnlyFile(result.FilePath!)));
     }
 }
 ```
 
----
+> [!IMPORTANT]
+> The PDF is saved in the app's cache folder. Papiro deletes files older than 24 hours from there on the next conversion, so copy the PDF somewhere else if you need to keep it.
 
-### 3. Page Setup (optional)
+## Page setup
 
 ```csharp
 var options = new HtmlToPdfOptions
@@ -156,285 +109,191 @@ var options = new HtmlToPdfOptions
     Margins = new PdfMargins(horizontal: 40, vertical: 30)
 };
 
-var result = await _pdfService.ConvertAndSaveAsync(html, "report.pdf", options, cancellationToken);
+var result = await pdfService.ConvertAndSaveAsync(html, "report.pdf", options, cancellationToken);
 ```
-
-All lengths are in points (1/72 inch), and **one CSS pixel is one point**: an A4 page without margins is 595 pixels wide on every device, whatever its screen density or font size setting.
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `PageSize` | `A4` | `A3`, `A4`, `A5`, `Letter`, `Legal` or `new PdfPageSize(width, height)` |
-| `Landscape` | `false` | Rotates the paper |
+| `Landscape` | `false` | Turns the paper sideways |
 | `Margins` | none | Blank space on every page |
-| `BaseUrl` | none | Base for relative URLs. On Android, `file:///android_asset/` reads the app's assets |
-| `RenderDelay` | zero | Extra wait for HTML that draws with JavaScript (charts, for example) |
-| `Timeout` | 1 to 5 min | Time limit; by default it grows with the HTML |
+| `BaseUrl` | none | Base for relative URLs, such as `file:///android_asset/` for the app's assets on Android |
+| `RenderDelay` | zero | Extra wait for pages that draw with JavaScript, such as charts |
+| `Timeout` | 1 to 5 min | Time limit. By default it grows with the size of the HTML |
 
----
+Lengths are in points (1/72 inch), and one CSS pixel is one point. The width available to your HTML is the paper width minus the margins:
 
-## 🏷️ Template System with Tag Substitution
+| Paper | Portrait | Landscape |
+|-------|----------|-----------|
+| A4 | 595 × 842 px | 842 × 595 px |
+| Letter | 612 × 792 px | 792 × 612 px |
 
-Papiro includes `HtmlTemplateHelper` for easy `{{tag}}` substitution:
+## Page breaks
+
+Papiro adds a few print rules before your own CSS: rows, images and SVGs are not split, `<thead>` repeats, and background colors are kept. Your CSS can override any of them.
+
+```css
+/* Start a new page */
+.chapter { break-before: page; }
+
+/* Keep a card or a signature block in one piece */
+.card { break-inside: avoid; }
+
+/* Keep a title with what comes after it */
+h2 { break-after: avoid; }
+
+/* Only in the PDF, not in a preview on screen */
+@media print { .buttons { display: none; } }
+```
+
+For the header to repeat, the table needs a real `<thead>`.
+
+## Templates
+
+Keep each template as an `.html` file in `Resources/Raw`, where you can also open it in a browser while you design it:
+
+```html
+<h1>{{CompanyName}}</h1>
+<p>Client: {{ClientName}}</p>
+<table>
+    <thead><tr><th>Item</th><th>Price</th></tr></thead>
+    <tbody>{{Rows}}</tbody>
+</table>
+```
+
+Then load it, replace the tags and convert:
 
 ```csharp
-using CwSoftware.Papiro;
+using var stream = await FileSystem.OpenAppPackageFileAsync("Templates/invoice.html");
+using var reader = new StreamReader(stream);
+var template = await reader.ReadToEndAsync();
 
-// Define your HTML template with {{TagName}} placeholders
-string template = @"
-<html>
-<body>
-    <h1>{{CompanyName}}</h1>
-    <p>Client: {{ClientName}}</p>
-    <p>Date: {{ReportDate}}</p>
-    <p>Total: {{TotalAmount}}</p>
-</body>
-</html>";
+var rows = string.Concat(items.Select(i =>
+    $"<tr><td>{HtmlTemplateHelper.HtmlEncode(i.Name)}</td><td>{HtmlTemplateHelper.FormatCurrency(i.Price, "en-US")}</td></tr>"));
 
-// Replace tags using anonymous object
-string html = HtmlTemplateHelper.ReplaceTags(template, new 
-{
-    CompanyName = "ACME Corporation",
-    ClientName = "John Doe",
-    ReportDate = DateTime.Now.ToString("dd/MM/yyyy"),
-    TotalAmount = "R$ 15.750,00"
-});
-
-// Or use a Dictionary
-var values = new Dictionary<string, string?>
+var html = HtmlTemplateHelper.ReplaceTags(template, new Dictionary<string, string?>
 {
     ["CompanyName"] = "ACME Corporation",
-    ["ClientName"] = "John Doe"
-};
-string html = HtmlTemplateHelper.ReplaceTags(template, values);
-```
-
-### Using External HTML Template Files
-
-For better maintainability, store your templates as `.html` files in your app's resources:
-
-```text
-Resources/Raw/Templates/
-├── professional_report.html
-├── minimalist_report.html
-└── invoice_template.html
-```
-
-Then load and process them at runtime:
-
-```csharp
-// Load template from Resources/Raw
-using var stream = await FileSystem.OpenAppPackageFileAsync("Templates/invoice_template.html");
-using var reader = new StreamReader(stream);
-string template = await reader.ReadToEndAsync();
-
-// Replace tags
-string html = HtmlTemplateHelper.ReplaceTags(template, new 
-{
-    CompanyName = "ACME Inc.",
-    ClientName = clientName,
-    InvoiceDate = DateTime.Now.ToString("dd/MM/yyyy")
+    ["ClientName"] = HtmlTemplateHelper.HtmlEncode(clientName),
+    ["Rows"] = rows
 });
 
-// Generate PDF
-var result = await _pdfService.ConvertAndSaveAsync(html, "invoice.pdf");
+var result = await pdfService.ConvertAndSaveAsync(html, "invoice.pdf");
 ```
 
-### Embedding Images as Base64
+> [!WARNING]
+> `ReplaceTags` inserts the values as they are. Use `HtmlEncode` on anything typed by a user, or a `<` in a name can break the document or run a script.
+
+`ReplaceTags` also takes an object, such as `new { CompanyName = "ACME" }`. That version uses reflection, so prefer the dictionary in apps published with full trimming or NativeAOT. A tag without a value stays in the text, which makes it easy to spot.
+
+## Images and fonts
+
+Embedded images are the most reliable, because they need no network:
 
 ```csharp
-// From file
-string logoBase64 = await HtmlTemplateHelper.ImageToBase64Async("/path/to/logo.png");
+// From Resources/Raw
+var logo = await HtmlTemplateHelper.EmbeddedResourceToBase64Async("logo.png");
 
-// From embedded resource (MauiAsset)
-string logoBase64 = await HtmlTemplateHelper.EmbeddedResourceToBase64Async("logo.png");
-
-// Use in template
-string template = @"<img src='{{LogoBase64}}' alt='Logo' />";
-string html = HtmlTemplateHelper.ReplaceTags(template, new { LogoBase64 = logoBase64 });
+// From a file
+var photo = await HtmlTemplateHelper.ImageToBase64Async(path, "image/jpeg");
 ```
 
----
-
-## 📱 Sample Application
-
-Check out the complete sample app in [`samples/PapiroSample`](samples/PapiroSample/) that demonstrates:
-
-- ✅ **Form input** with 6 editable fields
-- ✅ **Tag substitution** with `{{TagName}}` placeholders
-- ✅ **HTML templates as files** in `Resources/Raw/Templates/`
-- ✅ **Image embedding** with Base64 conversion
-- ✅ **Multiple templates** (Professional & Minimalist)
-- ✅ **Full-screen loading overlay** with progress messages
-- ✅ **PDF opening** via native launcher
-
-### Running the Sample
-
-1. Open `Papiro.sln` in Visual Studio.
-2. In the **Solution Explorer**, right-click on the `PapiroSample` project.
-3. Select **Set as Startup Project**.
-4. Select **net11.0-android** or your target device from the debug dropdown.
-5. Press F5 to build and run.
-
-Or via command line:
-
-```bash
-cd samples/PapiroSample
-dotnet build -f net11.0-android
-dotnet build -f net11.0-ios
+```html
+<img src="{{Logo}}" alt="Logo" style="width: 120px">
 ```
 
----
+A method that does not find the image returns an empty string. Fonts can be embedded the same way, with `@font-face` and a `data:` URL.
 
-## 📁 Project Structure
-
-```text
-Papiro/
-├── src/Papiro/                    # 📦 Library
-│   ├── Papiro.csproj
-│   ├── IHtmlToPdfService.cs       # Service interface
-│   ├── HtmlToPdfOptions.cs        # Page size, margins, timeout
-│   ├── HtmlToPdfService.cs        # Core implementation (+ timeout)
-│   ├── PrintStyles.cs             # Default print CSS
-│   ├── HtmlToPdfService.android.cs
-│   ├── HtmlToPdfService.ios.cs
-│   ├── AppHostBuilderExtensions.cs
-│   └── HtmlTemplateHelper.cs      # Tag substitution helper
-│
-├── samples/PapiroSample/          # 📱 Sample App
-│   ├── Services/TemplateService.cs
-│   ├── Resources/Raw/Templates/
-│   │   ├── professional_report.html
-│   │   ├── minimalist_report.html
-│   │   └── long_report.html
-│   └── ...
-│
-├── tests/Papiro.Tests/            # 🧪 Unit tests
-├── README.md
-└── PapiroLogo.png
-```
-
----
-
-## 📖 API Reference
+## API
 
 ### `IHtmlToPdfService`
 
 ```csharp
-public interface IHtmlToPdfService
-{
-    /// <summary>
-    /// Converts HTML to PDF and saves to a temporary file.
-    /// </summary>
-    /// <param name="htmlContent">Complete HTML content to render.</param>
-    /// <param name="fileName">Optional filename (auto-generated if not provided).</param>
-    /// <returns>Result with success status, file path, or error message.</returns>
-    Task<HtmlToPdfResult> ConvertAndSaveAsync(string htmlContent, string? fileName = null);
+Task<HtmlToPdfResult> ConvertAndSaveAsync(string htmlContent, string? fileName = null);
 
-    /// <summary>
-    /// Same, with page settings. A cancelled conversion returns a failure; it does not throw.
-    /// </summary>
-    Task<HtmlToPdfResult> ConvertAndSaveAsync(string htmlContent, string? fileName, HtmlToPdfOptions options, CancellationToken cancellationToken = default);
-}
+Task<HtmlToPdfResult> ConvertAndSaveAsync(string htmlContent, string? fileName,
+    HtmlToPdfOptions options, CancellationToken cancellationToken = default);
 ```
+
+Without a file name, Papiro creates one from the date and time. A second PDF with the same name replaces the first.
 
 ### `HtmlToPdfResult`
 
-```csharp
-public class HtmlToPdfResult
-{
-    public bool IsSuccess { get; set; }
-    public string? FilePath { get; set; }
-    public string? ErrorMessage { get; set; }
-}
-```
+| Property | Description |
+|----------|-------------|
+| `IsSuccess` | Whether the PDF was created |
+| `FilePath` | Full path of the PDF |
+| `ErrorMessage` | What went wrong, including a time limit or a cancellation |
 
 ### `HtmlTemplateHelper`
 
 | Method | Description |
 |--------|-------------|
-| `ReplaceTags(template, object)` | Replace `{{tags}}` with object properties |
-| `ReplaceTags(template, Dictionary)` | Replace `{{tags}}` with dictionary values |
-| `ImageToBase64Async(path)` | Convert image file to Base64 data URI |
-| `EmbeddedResourceToBase64Async(name)` | Convert embedded resource to Base64 |
-| `HtmlEncode(text)` | Escape HTML special characters |
-| `FormatCurrency(value)` | Format as currency (pt-BR) |
-| `FormatDate(date, format)` | Format DateTime |
+| `ReplaceTags(template, values)` | Replaces `{{Tag}}` with values from a dictionary or an object |
+| `HtmlEncode(text)` | Makes text safe to put in HTML |
+| `EmbeddedResourceToBase64Async(name, mimeType)` | `data:` URL of a file in `Resources/Raw` |
+| `ImageToBase64Async(path, mimeType)` | `data:` URL of an image file |
+| `StreamToBase64Async(stream, mimeType)` | `data:` URL of a stream |
+| `FormatCurrency(value, culture)` | Currency. The default culture is `pt-BR` |
+| `FormatDate(date, format)` | Date. The default format is `dd/MM/yyyy` |
 
----
+The default `mimeType` is `image/png`.
 
-## 📱 Platform Support
+## Platform support
 
-| Platform | Minimum Version | Implementation |
-|----------|-----------------|----------------|
-| **Android** | API 24 (Android 7.0) | `WebView` print engine (Chromium) |
-| **iOS** | iOS 11+ | `UIPrintPageRenderer` + `WKWebView` |
+| Platform | Minimum with .NET 11 | How it works |
+|----------|----------------------|--------------|
+| Android | 7.0 (API 24) | Android's `WebView` (Chromium) prints itself to a file, without the print dialog |
+| iOS | 15.0 | `WKWebView` (WebKit) is drawn page by page with `UIPrintPageRenderer` |
 
----
+The package has assemblies for .NET 10 and .NET 11. Windows and Mac Catalyst are not supported yet; [issue 1](https://github.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF/issues/1) is about Windows.
 
-## 🔧 Technical Details
+The two engines are not identical. Check long tables and custom page breaks on both platforms.
 
-### Android Implementation
+## Troubleshooting
 
-- Loads the HTML in a native `Android.Webkit.WebView` and waits for its fonts
-- The WebView prints itself through its `PrintDocumentAdapter`, with no print dialog
-- Chromium handles page breaks, repeated table headers and backgrounds, and writes vector PDF
-- A small Java class in `android.print` receives the result, because the callback constructors are hidden in the public SDK
+| Problem | What to do |
+|---------|------------|
+| The content is cut on the right | It is wider than the page. Use `width: 100%` instead of fixed widths, or `Landscape` |
+| A chart is missing or half drawn | It is drawn after the page loads. Set `RenderDelay`, and turn off its animation |
+| An image is missing | Embed it as a `data:` URL, or set `BaseUrl` if the path is relative |
+| The margins are not the ones in `@page` | Use `HtmlToPdfOptions.Margins`. WebViews differ in how they read `@page` |
+| The last page is blank | Look for a `break-after: page` on the last element, or a fixed height close to the page height |
+| The table header does not repeat | Put the header row inside `<thead>` |
+| The conversion runs out of time | Shrink large images first, then raise `Timeout` |
 
-### iOS Implementation
+## Sample app
 
-- Loads the HTML in a `WKWebView` and uses its `ViewPrintFormatter`
-- Renders to PDF via `UIPrintPageRenderer`
-- Native `NSData` to byte stream conversion
-- Automatic page breaking handled by iOS
+[`samples/PapiroSample`](https://github.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF/tree/main/samples/PapiroSample) has a form, three templates (colorful, minimalist and a long table) and opens the PDF at the end.
 
----
-
-## ⚠️ Limitations
-
-1. **CSS Support** – Limited to what the platform's WebView supports
-2. **JavaScript** – JavaScript runs; use `RenderDelay` if the page keeps drawing after it loads
-3. **External Resources** – Images/fonts should be inlined (base64) for reliability
-4. **Windows/macOS** – Currently only Android and iOS are supported
-
----
-
-## 💡 Tips for Best Results
-
-```html
-<!-- Inline CSS for reliable styling -->
-<style>
-    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { margin: 0; padding: 20px; }
-</style>
-
-<!-- Use base64 for images -->
-<img src="data:image/png;base64,iVBORw0KGgo..." />
-
-<!-- Force page breaks -->
-<div style="page-break-before: always;"></div>
+```bash
+git clone https://github.com/CW-Software-Apps/Papiro-MAUI-HtmlToPDF.git
+cd Papiro-MAUI-HtmlToPDF/samples/PapiroSample
+dotnet build -t:Run -f net11.0-android
 ```
 
----
+## Upgrading from 1.x
 
-## 🔄 Upgrading from 1.x
+Your calls to `ConvertAndSaveAsync(html, fileName)` do not change. The output on Android does:
 
-- Your code compiles as is: `ConvertAndSaveAsync(html, fileName)` did not change.
-- On Android, `@media print` rules in your HTML now apply. In 1.x they were ignored there, but not on iOS.
-- Prefer `HtmlToPdfOptions` to `@page` for size and margins; WebViews differ in how they read `@page`.
-- The minimum Android version is 7.0 (API 24), the minimum of .NET 11.
+- **The document is printed, not drawn.** Version 1.x drew the view and cut it at a fixed height, which could split a row in half.
+- **`@media print` now applies**, as it already did on iOS. Check templates that have rules for print.
+- **Page breaks in your CSS now work**, so a template may have more pages than before.
+- **Size and margins** are better set in `HtmlToPdfOptions` than in `@page`.
+- **With .NET 11, the minimum is Android 7.0 (API 24)**, which is a limit of .NET 11 itself.
 
----
+If you implement `IHtmlToPdfService` yourself, for example in tests, add the new overload.
 
-## 📄 License
+## Contributing
 
-MIT License - Free for commercial and personal use.
+Issues and pull requests are welcome. For a layout problem, please include a small HTML that shows it, the platform and its version.
 
-## 🤝 Contributing
+```bash
+dotnet test tests/Papiro.Tests
+```
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+## License
 
----
+MIT. Free for commercial and personal use.
 
----
-
-Made with ❤️ by [CW Software](https://github.com/CW-Software-Apps)
+Made by [CW Software](https://github.com/CW-Software-Apps).
