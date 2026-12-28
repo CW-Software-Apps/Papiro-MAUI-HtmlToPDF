@@ -21,16 +21,28 @@ jobs:
       run: |
         sed -i 's#<TargetFrameworks>net11.0;.*#<TargetFrameworks>net11.0-windows10.0.19041.0</TargetFrameworks>#' src/Papiro/Papiro.csproj
         sed -i 's#<TargetFrameworks>net11.0-android;.*#<TargetFrameworks>net11.0-windows10.0.19041.0</TargetFrameworks>#' samples/PapiroSample/PapiroSample.csproj
-    - run: dotnet publish samples/PapiroSample/PapiroSample.csproj -f net11.0-windows10.0.19041.0 -c Release -r win-x64 -p:WindowsAppSDKSelfContained=true -p:SelfContained=true -o out
-      env: { PapiroWindows: "false", CelmiNet10: "false" }
-    - name: Self test
+    - name: As in the README, then self-contained
       shell: pwsh
+      env: { PapiroWindows: "false", CelmiNet10: "false" }
       run: |
         $env:PAPIRO_SELFTEST = "$pwd\pdfs"; mkdir pdfs | Out-Null
-        $p = Start-Process out\PapiroSample.exe -PassThru
-        if (-not $p.WaitForExit(240000)) { "TIMEOUT"; $p.Kill() }
-        "exit $($p.ExitCode)"
-        Get-Content pdfs\log.txt
+        function Go($t) {
+          dotnet build samples/PapiroSample/PapiroSample.csproj -f net11.0-windows10.0.19041.0 -c Release
+          $exe = (Get-ChildItem samples/PapiroSample/bin/Release -Recurse -Filter PapiroSample.exe | Select-Object -First 1).FullName
+          "exe $exe"
+          $p = Start-Process $exe -PassThru
+          if (-not $p.WaitForExit($t)) { "TIMEOUT"; $p.Kill() }
+          "exit $($p.ExitCode)"
+        }
+        Go 180000
+        if (-not (Test-Path pdfs\log.txt)) {
+          Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List Message
+          "RETRY self-contained"
+          (Get-Content samples/PapiroSample/PapiroSample.csproj -Raw).Replace('<WindowsPackageType>None</WindowsPackageType>', '<WindowsPackageType>None</WindowsPackageType><WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained><RuntimeIdentifier>win-x64</RuntimeIdentifier>') | Set-Content samples/PapiroSample/PapiroSample.csproj
+          Remove-Item -Recurse -Force samples/PapiroSample/bin, samples/PapiroSample/obj
+          Go 180000
+        }
+        Get-Content pdfs\log.txt -ErrorAction SilentlyContinue
         Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List Message
     - uses: actions/upload-artifact@v4
       if: always()
