@@ -18,6 +18,15 @@ public class PrintStylesTests
         Assert.StartsWith(before + "<style>", result);
         Assert.Contains("/*extra*/</style>" + html[before.Length..], result);
     }
+
+    [Fact]
+    public void Adds_the_base_url_first_in_the_head()
+        => Assert.StartsWith("<html><head><base href=\"file:///C:/app/wwwroot/\"><style>",
+            PrintStyles.AddTo("<html><head></head></html>", baseUrl: "file:///C:/app/wwwroot/"));
+
+    [Fact]
+    public void Keeps_the_base_url_of_the_document()
+        => Assert.DoesNotContain("file:///", PrintStyles.AddTo("<head><base href='https://x/'></head>", baseUrl: "file:///C:/app/"));
 }
 
 public class HtmlToPdfOptionsTests

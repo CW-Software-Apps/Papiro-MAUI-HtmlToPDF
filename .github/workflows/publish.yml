@@ -5,9 +5,10 @@ on:
     types: [published]
   workflow_dispatch: # Allows manual trigger from Actions tab
 
-# The package ships both net10.0 and net11.0 assets.
+# The package ships net10.0 and net11.0 assets, with Windows.
 env:
   CelmiNet10: "true"
+  PapiroWindows: "true"
 
 jobs:
   build-and-publish:
