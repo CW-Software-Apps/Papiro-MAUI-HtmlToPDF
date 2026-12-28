@@ -13,7 +13,10 @@ env:
 jobs:
   build-and-publish:
     runs-on: windows-latest
-    
+    permissions:
+      id-token: write # Trusted Publishing: nuget.org gives a key that lasts one hour
+      contents: read
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v3
@@ -43,8 +46,14 @@ jobs:
     - name: Pack
       run: dotnet pack src/Papiro/Papiro.csproj -c Release --no-build --output ./nupkgs
 
+    - name: Log in to NuGet
+      uses: NuGet/login@v1
+      id: login
+      with:
+        user: CezarWagenheimer
+
     - name: Push to NuGet
       run: |
         Get-ChildItem -Path "nupkgs\*.nupkg" | ForEach-Object {
-            dotnet nuget push $_.FullName --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+            dotnet nuget push $_.FullName --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
         }
