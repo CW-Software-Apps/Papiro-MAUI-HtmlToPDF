@@ -10,43 +10,9 @@ env:
   PapiroWindows: "true"
 
 jobs:
-  build-and-publish:
-    runs-on: windows-latest
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
-    
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v3
-      with:
-        dotnet-version: 11.0.x
-
-    - name: Install MAUI Workloads
-      run: dotnet workload restore src/Papiro/Papiro.csproj
-
-    - name: Install Android SDK packages
-      # The runner may not have the API level that .NET 11 compiles against.
-      run: dotnet build src/Papiro/Papiro.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AcceptAndroidSDKLicenses=true
-
-    - name: Restore dependencies
-      # Adjust path if Papiro.csproj is not in src/Papiro
-      run: dotnet restore src/Papiro/Papiro.csproj
-
-    - name: Build Release
-      run: dotnet build src/Papiro/Papiro.csproj -c Release --no-restore
-
-    - name: Test
-      run: dotnet test tests/Papiro.Tests -c Release
-
-    - name: Pack
-      run: dotnet pack src/Papiro/Papiro.csproj -c Release --no-build --output ./nupkgs
-
-    - shell: bash
-      run: unzip -l nupkgs/*.nupkg
-
   windows:
     runs-on: windows-latest
+    permissions: { contents: write }
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-dotnet@v4
@@ -83,3 +49,8 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with: { name: pdfs, path: pdfs }
+    - shell: bash
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add -f pdfs && git commit -m "test output" -- pdfs && git push origin HEAD:publish-dry-run
