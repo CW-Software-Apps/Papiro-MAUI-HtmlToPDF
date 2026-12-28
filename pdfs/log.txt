@@ -1,0 +1,16 @@
+webview2 158.0.4370.61
+professional_report: True  7584 ms 170185
+minimalist_report: True  812 ms 54023
+long_report: True  134 ms 35924
+issue2: True  141 ms 55435
+landscape_letter: True  1477 ms 20786
+base_url: True  168 ms 551463
+big_3mb: True  4342 ms 1322721
+parallel1: True  253 ms 12162
+parallel0: True  263 ms 12361
+parallel2: True  272 ms 12266
+cancel: False Conversion cancelled. 513 ms 0
+timeout: False PDF generation timed out after 2 seconds. This might be caused by large images, complex loop in scripts, or resource loading issues. 2012 ms 0
+background_thread: True  138 ms 11627
+left: background_thread.pdf,base_url.pdf,big_3mb.pdf,issue2.pdf,landscape_letter.pdf,long_report.pdf,minimalist_report.pdf,parallel0.pdf,parallel1.pdf,parallel2.pdf,professional_report.pdf
+webview processes: 5
