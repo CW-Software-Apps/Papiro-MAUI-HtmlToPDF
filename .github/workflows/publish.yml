@@ -9,41 +9,6 @@ env:
   CelmiNet10: "true"
 
 jobs:
-  build-and-publish:
-    runs-on: windows-latest
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
-    
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v3
-      with:
-        dotnet-version: 11.0.x
-
-    - name: Install MAUI Workloads
-      run: dotnet workload restore src/Papiro/Papiro.csproj
-
-    - name: Install Android SDK packages
-      # The runner may not have the API level that .NET 11 compiles against.
-      run: dotnet build src/Papiro/Papiro.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AcceptAndroidSDKLicenses=true
-
-    - name: Restore dependencies
-      # Adjust path if Papiro.csproj is not in src/Papiro
-      run: dotnet restore src/Papiro/Papiro.csproj
-
-    - name: Build Release
-      run: dotnet build src/Papiro/Papiro.csproj -c Release --no-restore
-
-    - name: Test
-      run: dotnet test tests/Papiro.Tests -c Release
-
-    - name: Pack
-      run: dotnet pack src/Papiro/Papiro.csproj -c Release --no-build --output ./nupkgs
-
-    - uses: actions/upload-artifact@v4
-      with: { name: nupkg, path: nupkgs }
-
   windows:
     runs-on: windows-latest
     steps:
@@ -56,7 +21,7 @@ jobs:
       run: |
         sed -i 's#<TargetFrameworks>net11.0;.*#<TargetFrameworks>net11.0-windows10.0.19041.0</TargetFrameworks>#' src/Papiro/Papiro.csproj
         sed -i 's#<TargetFrameworks>net11.0-android;.*#<TargetFrameworks>net11.0-windows10.0.19041.0</TargetFrameworks>#' samples/PapiroSample/PapiroSample.csproj
-    - run: dotnet publish samples/PapiroSample/PapiroSample.csproj -c Release -r win-x64 -p:WindowsAppSDKSelfContained=true -p:SelfContained=true -o out
+    - run: dotnet publish samples/PapiroSample/PapiroSample.csproj -f net11.0-windows10.0.19041.0 -c Release -r win-x64 -p:WindowsAppSDKSelfContained=true -p:SelfContained=true -o out
       env: { PapiroWindows: "false", CelmiNet10: "false" }
     - name: Self test
       shell: pwsh
